@@ -591,6 +591,15 @@ export function ActiveGameView({
   }
 
   const activeExplorations = effectiveState.explorations.filter((e) => !e.invalidated);
+  const totalLocationsCount = effectiveState.playerCount === 4 ? 8 : 7;
+  const exploredCount = activeExplorations.length;
+  const unexploredCount = Math.max(0, totalLocationsCount - exploredCount);
+  const visibleCulpritSecretLocationId =
+    (!isPassMode || curtainOpen) &&
+    effectiveState.mySecret.role === 'akugaki' &&
+    !effectiveState.hasConfessed
+      ? effectiveState.mySecret.hiddenLocationId
+      : null;
   const confessedCulprit = effectiveState.confessedCulpritId
     ? effectiveState.players.find((p) => p.id === effectiveState.confessedCulpritId)
     : null;
@@ -1193,7 +1202,7 @@ export function ActiveGameView({
             {/* PENDING EXPLORATION RESULT BANNER */}
             {effectiveState.pendingResult?.kind === 'exploration' && (
               <div
-                className={`rounded-3xl border p-6 space-y-4 ${
+                className={`rounded-3xl border p-5 sm:p-6 space-y-4 ${
                   effectiveState.pendingResult.foundPudding
                     ? 'bg-[#FFFBEB] border-[#D97706] text-[#78350F]'
                     : 'bg-white border-[#E5DEC9] text-[#231B15]'
@@ -1225,6 +1234,16 @@ export function ActiveGameView({
                       : 'ここにはプリンはありませんでした…'}
                   </p>
                 </div>
+
+                <HouseMap
+                  playerCount={effectiveState.playerCount}
+                  players={effectiveState.players}
+                  explorations={effectiveState.explorations}
+                  showVoteCounts
+                  voteCountsByTarget={effectiveState.voting.voteCountsByTarget}
+                  winningLocationId={effectiveState.pendingResult.locationId || null}
+                  secretHiddenId={visibleCulpritSecretLocationId}
+                />
 
                 <div className="p-3.5 rounded-xl bg-black/5 space-y-1 text-xs">
                   <div className="font-bold opacity-75">投票内訳</div>
@@ -1274,20 +1293,42 @@ export function ActiveGameView({
               effectiveState.phase === 'STEP4_NOON' ||
               effectiveState.phase === 'STEP5_EVENING') &&
               !effectiveState.pendingResult && (
-                <div className="bg-white rounded-3xl border border-[#E5DEC9] p-5 space-y-4">
-                  <div className="space-y-1">
+                <div className="bg-white rounded-3xl border border-[#E5DEC9] p-4 sm:p-5 space-y-4">
+                  <div className="space-y-2">
                     {effectiveState.voting.isRevote && (
-                      <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-xs font-bold text-[#991B1B] mb-2">
+                      <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-xs font-bold text-[#991B1B]">
                         同票のため再投票を行います！（もう一度同票の場合はランダムで決定します）
                       </div>
                     )}
-                    <h2 className="text-lg font-bold">
-                      話し合いのあと、探索する場所を1つ投票してください
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B5D51] pb-2 border-b border-[#EFE8D8]">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span className="font-bold text-[#92400E]">
+                          現在のフェーズ：
+                          {effectiveState.phase === 'STEP3_MORNING'
+                            ? '朝'
+                            : effectiveState.phase === 'STEP4_NOON'
+                              ? '昼'
+                              : '夕方'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono-nums">
+                          探索済み <strong>{exploredCount}</strong>か所 / 未探索{' '}
+                          <strong>{unexploredCount}</strong>か所
+                        </span>
+                      </div>
+                      <span className="font-mono-nums font-bold text-[#4A3F36]">
+                        投票 {effectiveState.voting.votedCount} / {totalPlayers}人完了
+                      </span>
+                    </div>
+
+                    <h2 className="text-base sm:text-lg font-bold text-[#231B15]">
+                      探索する場所をマップから1つ選んで投票してください
                     </h2>
-                    <p className="text-xs text-[#6B5D51]">
+                    <p className="text-xs text-[#6B5D51] leading-relaxed">
                       {effectiveState.phase === 'STEP5_EVENING'
-                        ? '夕方は未探索の共有スペースと、自分以外の自室から選べます（自分の部屋には投票できません）。'
-                        : '朝と昼は未探索の共有スペースのみ探索できます。'}
+                        ? '夕方は未探索の共有スペースと自分以外の自室をタップできます（自室には投票不可）。'
+                        : '朝と昼は未探索の共有スペースのみタップして投票できます。'}
+                      {!isPassMode && ' 投票完了前なら別の部屋を選んで変更できます。'}
                     </p>
                   </div>
 
@@ -1344,25 +1385,56 @@ export function ActiveGameView({
                               : []
                         }
                         onToggleLocation={(id) => {
-                          if (effectiveState.mySecret.myVoteTarget && !isPassMode) return;
                           sound.playTap();
                           setSelectedVoteTarget(id);
                         }}
-                        lockedPrivateHint="夕方から探索可"
+                        secretHiddenId={visibleCulpritSecretLocationId}
+                        showVoteCounts={!isPassMode}
+                        voteCountsByTarget={effectiveState.voting.voteCountsByTarget}
+                        lockedPrivateHint="夕方から可"
                         lockedReasonByLocation={
                           effectiveState.phase === 'STEP5_EVENING'
-                            ? { [ownRoomId]: '自分の部屋には投票できません' }
+                            ? { [ownRoomId]: '自室不可' }
                             : undefined
                         }
                       />
 
-                      {effectiveState.mySecret.myVoteTarget && !isPassMode ? (
-                        <div className="p-4 rounded-xl bg-[#F5EFE2] text-sm font-bold text-[#4A3F36] text-center">
-                          {getLocationName(
-                            effectiveState.mySecret.myVoteTarget as LocationId,
-                            effectiveState.players
-                          )}{' '}
-                          に投票しました（{effectiveState.voting.votedCount} / {totalPlayers}人完了）
+                      {!isPassMode && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B5D51] px-1">
+                          <span className="font-bold text-[#4A3F36]">投票状況：</span>
+                          {effectiveState.players.map((p) => {
+                            const done = effectiveState.voting.votedPlayerIds.includes(p.id);
+                            return (
+                              <span
+                                key={p.id}
+                                className={`inline-flex items-center gap-1 ${
+                                  done ? 'font-bold text-[#15803D]' : 'text-[#8C7A6B]'
+                                }`}
+                              >
+                                <span>{p.name}</span>
+                                <span>({done ? '投票済' : '未'})</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {effectiveState.mySecret.myVoteTarget &&
+                      !isPassMode &&
+                      (!selectedVoteTarget ||
+                        selectedVoteTarget === effectiveState.mySecret.myVoteTarget) ? (
+                        <div className="p-3.5 rounded-xl bg-[#F5EFE2] text-sm font-bold text-[#4A3F36] text-center space-y-0.5">
+                          <div>
+                            {getLocationName(
+                              effectiveState.mySecret.myVoteTarget as LocationId,
+                              effectiveState.players
+                            )}{' '}
+                            に投票しました（{effectiveState.voting.votedCount} / {totalPlayers}
+                            人完了）
+                          </div>
+                          <div className="text-xs font-normal text-[#6B5D51]">
+                            別の部屋をタップすると投票先を変更できます
+                          </div>
                         </div>
                       ) : (
                         <button
@@ -1383,7 +1455,9 @@ export function ActiveGameView({
                           }}
                           className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-[#B45309] hover:bg-[#92400E] disabled:bg-[#D6CFC2] text-white font-bold text-base transition-colors"
                         >
-                          この場所に投票する
+                          {effectiveState.mySecret.myVoteTarget && !isPassMode && selectedVoteTarget
+                            ? `${getLocationName(selectedVoteTarget as LocationId, effectiveState.players)} に投票を変更する`
+                            : 'この場所に投票する'}
                         </button>
                       )}
                     </div>
@@ -1632,11 +1706,12 @@ export function ActiveGameView({
 
             {effectiveState.phase === 'STEP6_FINAL_VOTE' && (
               <div className="bg-white rounded-2xl border border-[#E5DEC9] p-4 space-y-3">
-                <h2 className="text-sm font-bold">家のマップ確認</h2>
+                <h2 className="text-sm font-bold">家の間取り図確認</h2>
                 <HouseMap
                   playerCount={effectiveState.playerCount}
                   players={effectiveState.players}
                   explorations={effectiveState.explorations}
+                  secretHiddenId={visibleCulpritSecretLocationId}
                 />
               </div>
             )}

@@ -248,6 +248,8 @@ export interface ClientRoomState {
     candidates: string[];
     votedCount: number;
     totalVoters: number;
+    votedPlayerIds: string[];
+    voteCountsByTarget: Record<string, number>;
   };
   pendingResult: PhaseResolutionBanner | null;
   finalReport: FinalReport | null;
