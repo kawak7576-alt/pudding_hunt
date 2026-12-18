@@ -1,0 +1,6 @@
+{
+  "name": "プリンを探せ！",
+  "description": "3人で遊べる正体隠匿型の宝探し推理ゲーム。共同生活の家で隠されたプリンの場所と悪ガキを突き止めよう！",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
