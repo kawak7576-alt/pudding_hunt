@@ -189,7 +189,30 @@ function buildClientState(room: ServerRoom, viewer: ServerPlayer): ClientRoomSta
     room.phase === 'STEP6_FINAL_VOTE';
 
   const votingActive = isVotingPhase && room.pendingResult === null;
-  const votedCount = room.players.filter((p) => p.currentVote !== null).length;
+  const votedPlayerIds = room.players
+    .filter((p) => p.currentVote !== null)
+    .map((p) => p.id);
+  const votedCount = votedPlayerIds.length;
+
+  const isExplorationPhase =
+    room.phase === 'STEP3_MORNING' ||
+    room.phase === 'STEP4_NOON' ||
+    room.phase === 'STEP5_EVENING';
+
+  const voteCountsByTarget: Record<string, number> = {};
+  if (isExplorationPhase) {
+    if (room.pendingResult?.kind === 'exploration') {
+      for (const item of room.pendingResult.voteBreakdown) {
+        voteCountsByTarget[item.targetId] = item.count;
+      }
+    } else if (room.playMode === 'online') {
+      for (const p of room.players) {
+        if (p.currentVote) {
+          voteCountsByTarget[p.currentVote] = (voteCountsByTarget[p.currentVote] || 0) + 1;
+        }
+      }
+    }
+  }
 
   const secretHidden =
     viewer.role === 'akugaki'
@@ -242,6 +265,8 @@ function buildClientState(room: ServerRoom, viewer: ServerPlayer): ClientRoomSta
       candidates: filterCandidatesForViewer(room, viewer, room.voteCandidates),
       votedCount,
       totalVoters: room.players.length,
+      votedPlayerIds,
+      voteCountsByTarget,
     },
     pendingResult: room.pendingResult,
     finalReport: room.phase === 'STEP7_RESULTS' ? room.finalReport : null,
